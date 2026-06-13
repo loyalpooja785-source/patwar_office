@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <title>जमाबंदी एडवांस कैलकुलेटर (PDF Layout Tool)</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 20px; background-color: #f0f4f8; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h2 { color: #1a365d; text-align: center; margin-bottom: 20px; border-bottom: 3px solid #2b6cb0; padding-bottom: 12px; }
+        
+        /* Upload & Folder Grid */
+        .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .file-upload-box { border: 2px dashed #2b6cb0; padding: 20px; text-align: center; background: #f7fafc; border-radius: 8px; cursor: pointer; position: relative;}
+        .file-upload-box:hover { background: #edf2f7; }
+        .file-upload-box input[type="file"] { display: none; }
+        .upload-title { font-size: 14px; font-weight: bold; color: #2c5282; margin-bottom: 5px; }
+        .file-name-info { margin-top: 5px; color: #4a5568; font-size: 12px; font-style: italic; }
+        
+        /* Local Folder Section */
+        .folder-section { background: #fffaf0; border: 2px solid #ed8936; padding: 15px; border-radius: 8px; margin-bottom: 25px; }
+        .folder-header { font-weight: bold; color: #c05621; margin-bottom: 10px; font-size: 15px; border-bottom: 1px solid #fbd38d; padding-bottom: 5px;}
+        .saved-file-item { display: inline-block; background: white; border: 1px solid #ecc94b; padding: 8px 12px; border-radius: 5px; margin: 5px; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .save-btn { margin-top: 10px; background: #ed8936; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; display: none;}
+        .load-btn { background: #48bb78; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; margin-left: 8px; font-size: 11px;}
+        .delete-btn { background: #e53e3e; color: white; border: none; padding: 3px 6px; border-radius: 3px; cursor: pointer; margin-left: 5px; font-size: 11px;}
+
+        /* Tabs and Search */
+        .tabs { display: flex; margin-bottom: 15px; border-bottom: 2px solid #cbd5e0; }
+        .tab-btn { padding: 10px 20px; cursor: pointer; font-weight: bold; background: #e2e8f0; border: none; border-top-left-radius: 4px; border-top-right-radius: 4px; margin-right: 5px; font-size: 14px; }
+        .tab-btn.active { background: #2b6cb0; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        .search-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; background: #edf2f7; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+        .search-box { display: flex; flex-direction: column; }
+        .search-box label { font-weight: bold; margin-bottom: 5px; color: #2d3748; font-size: 13px;}
+        .search-box input, .search-box select { padding: 8px; border: 1px solid #cbd5e0; border-radius: 4px; font-size: 14px; }
+        
+        .btn { background-color: #2b6cb0; color: white; padding: 10px 20px; border: none; border-radius: 5px; font-size: 14px; cursor: pointer; font-weight: bold; }
+        .btn-success { background-color: #2f855a; }
+        .actions-bar { text-align: center; margin: 15px 0; }
+        
+        .village-summary-box { background-color: #ebf8ff; border: 2px solid #3182ce; padding: 15px; border-radius: 6px; margin-top: 25px; text-align: center; }
+        .village-summary-box h3 { margin: 0 0 8px 0; color: #2b6cb0; font-size: 16px; }
+        .village-summary-box .area-val { font-size: 24px; font-weight: bold; color: #2c5282; }
+
+        /* ====== PDF REPLICA LAYOUT CSS ====== */
+        .khata-section { border: 1px solid #000; padding: 20px; margin-bottom: 30px; background-color: #fff; border-radius: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .pdf-header { text-align: center; position: relative; margin-bottom: 15px; font-family: 'Arial', sans-serif; }
+        .pdf-header h2 { margin: 0; font-size: 24px; color: #000; border: none; padding: 0; text-decoration: underline; font-weight: bold; }
+        .pdf-p-form { position: absolute; top: 0; right: 0; text-align: right; font-size: 13px; font-weight: bold; line-height: 1.2; }
+        
+        .pdf-meta-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 14px; }
+        .pdf-meta-table td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; width: 50%; }
+        
+        .pdf-khatedar-list { margin-bottom: 15px; font-size: 14px; line-height: 1.6; padding: 10px; border: 1px dashed #718096; background: #fafafa; }
+        .pdf-khatedar-list .share-area { color: #2b6cb0; font-weight: bold; }
+
+        .pdf-khasra-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; margin-bottom: 15px;}
+        .pdf-khasra-table th, .pdf-khasra-table td { border: 1px solid #000; padding: 8px 5px; }
+        .pdf-khasra-table th { background-color: #f0f0f0; font-weight: bold; }
+
+        /* Land Class Dropdown Box */
+        .lc-details { background: #fffff0; border: 1px solid #d69e2e; padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 13px; cursor: pointer; }
+        .lc-details summary { font-weight: bold; color: #975a16; font-size: 14px; outline: none; }
+        .lc-details ul { margin: 10px 0 0 0; padding-left: 20px; line-height: 1.6; }
+        .lc-details li { color: #744210; }
+
+        .print-footer { margin-top: 20px; border-top: 1px solid #000; padding-top: 15px; font-size: 13px; }
+        .print-footer-legal { text-align: left; margin-bottom: 25px; font-weight: bold; }
+        .print-footer-flex { display: flex; justify-content: space-between; align-items: flex-end; }
+        .creator { font-weight: bold; color: #000; }
+        
+        .status-msg { text-align: center; font-weight: bold; color: #2f855a; margin-top: 10px; }
+
+        @media print {
+            body { background: white; margin: 0; padding: 0; }
+            .no-print { display: none !important; }
+            .print-area { display: block !important; }
+            @page { size: A4; margin: 15mm; }
+            .khata-section { page-break-after: always; box-shadow: none; border: none; padding: 0; }
+            /* Force details block open in print */
+            details.lc-details[open] summary ~ * { display: block; }
+            details.lc-details summary::marker { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container no-print">
+        <h2>जमाबंदी एडवांस कैलकुलेटर (PDF Layout Tool)</h2>
+        
+        <div class="folder-section">
+            <div class="folder-header">📂 टूल का लोकल फोल्डर (सेव की गई एक्सेल फ़ाइलें)</div>
+            <div id="savedFilesContainer" style="font-size: 13px; color: #718096;">लोड हो रहा है...</div>
+        </div>
+
+        <div class="upload-grid">
+            <div class="file-upload-box">
+                <div onclick="document.getElementById('excelFile1').click()">
+                    <div class="upload-title">📁 1st EXCEL: खातेदार की सूचना फ़ाइल</div>
+                    <span style="font-size:12px; color:#4a5568;">(खाता नं॰, खातेदार का नाम व हिस्सा फ़ाइल)</span>
+                    <input type="file" id="excelFile1" accept=".xlsx, .xls">
+                    <div id="file1Name" class="file-name-info">कोई फ़ाइल चयनित नहीं है</div>
+                </div>
+                <button id="saveBtn1" class="save-btn" onclick="saveCurrentData(1)">💾 इसे फोल्डर में सेव करें</button>
+            </div>
+            
+            <div class="file-upload-box">
+                <div onclick="document.getElementById('excelFile2').click()">
+                    <div class="upload-title">📁 2nd EXCEL: गोसवारा / फसल विवरण फ़ाइल</div>
+                    <span style="font-size:12px; color:#4a5568;">(गांव, पटवार, खसरा, रकबा व भूमि वर्गीकरण)</span>
+                    <input type="file" id="excelFile2" accept=".xlsx, .xls">
+                    <div id="file2Name" class="file-name-info">कोई फ़ाइल चयनित नहीं है</div>
+                </div>
+                <button id="saveBtn2" class="save-btn" onclick="saveCurrentData(2)">💾 इसे फोल्डर में सेव करें</button>
+            </div>
+        </div>
+
+        <div id="dashboardArea" style="display: none;">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('normalView')">🔍 सामान्य खाता व खसरा विवरण (PDF Style)</button>
+                <button class="tab-btn" onclick="switchTab('consolidatedView')">📊 एक नाम के सभी खाते (Consolidated)</button>
+            </div>
+
+            <div id="normalView" class="tab-content active">
+                <div class="search-container">
+                    <div class="search-box">
+                        <label>खाता संख्या चुनें:</label>
+                        <select id="searchKhata" onchange="filterMergedData()">
+                            <option value="">-- सभी खाते --</option>
+                        </select>
+                    </div>
+                    <div class="search-box">
+                        <label>खातेदार का नाम:</label>
+                        <input type="text" id="searchName" placeholder="नाम से खोजें..." oninput="filterMergedData()">
+                    </div>
+                    <div class="search-box">
+                        <label>खसरा संख्या:</label>
+                        <input type="text" id="searchKhasra" placeholder="खसरा नंबर डालें..." oninput="filterMergedData()">
+                    </div>
+                    <div class="search-box">
+                        <label>भूमि वर्गीकरण:</label>
+                        <input type="text" id="searchLandClass" placeholder="उदा: बारानी 2..." oninput="filterMergedData()">
+                    </div>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn btn-success" onclick="window.print()">🖨️ वर्तमान सूची का PDF प्रिंट करें</button>
+                    <button class="btn" style="background-color: #4a5568;" onclick="resetNormalFilters()">🔄 रीसेट</button>
+                </div>
+            </div>
+
+            <div id="consolidatedView" class="tab-content">
+                <div class="search-container">
+                    <div class="search-box">
+                        <label>खातेदार का नाम टाइप करें (सर्च):</label>
+                        <input type="text" id="manualConsolidatedSearch" placeholder="मैनुअल नाम लिखकर खोजें..." oninput="filterConsolidatedDropdown()">
+                    </div>
+                    <div class="search-box">
+                        <label>खातेदार प्रोफाइल चुनें:</label>
+                        <select id="consolidatedSelect" onchange="renderConsolidatedReport()">
+                            <option value="">-- नाम सेलेक्ट करें --</option>
+                        </select>
+                    </div>
+                    <div class="search-box" style="justify-content: flex-end;">
+                        <button class="btn btn-success" onclick="window.print()">🖨️ समेकित रिकॉर्ड प्रिंट करें</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="status" class="status-msg"></div>
+
+        <div id="villageSummaryArea" class="village-summary-box" style="display:none;">
+            <h3>🗃️ ग्राम भूमि सांख्यिकी विवरण (Village Total Land Summary)</h3>
+            <div>इस ग्राम के सभी खातों का कुल शुद्ध क्षेत्रफल: <span id="lblVillageTotalArea" class="area-val">0.0000</span> हेक्टेयर</div>
+        </div>
+    </div>
+
+    <div id="printArea" class="print-area"></div>
+
+    <script>
+        // --- 1. LOCAL DATABASE (INDEXEDDB) ---
+        let db;
+        const dbName = "JamabandiFolderDB";
+        const request = indexedDB.open(dbName, 1);
+
+        request.onupgradeneeded = function(e) {
+            db = e.target.result;
+            if (!db.objectStoreNames.contains('savedExcels')) {
+                db.createObjectStore('savedExcels', { keyPath: 'id', autoIncrement: true });
+            }
+        };
+
+        request.onsuccess = function(e) {
+            db = e.target.result;
+            loadFolderFiles();
+        };
+
+        function saveCurrentData(typeNum) {
+            let dataToSave = typeNum === 1 ? sheet1Rows : sheet2Rows;
+            let fileName = typeNum === 1 ? document.getElementById('file1Name').innerText : document.getElementById('file2Name').innerText;
+            if(dataToSave.length === 0) return alert("पहले फाइल अपलोड करें!");
+            let label = prompt("इस फाइल को फोल्डर में किस नाम से सेव करना चाहते हैं?", fileName.replace('✅ ', ''));
+            if(!label) return;
+            const transaction = db.transaction(['savedExcels'], 'readwrite');
+            const store = transaction.objectStore('savedExcels');
+            store.add({ type: typeNum, label: label, data: dataToSave, date: new Date().toLocaleDateString() });
+            transaction.oncomplete = function() { alert("फाइल सुरक्षित हो गई!"); loadFolderFiles(); };
+        }
+
+        function loadFolderFiles() {
+            const transaction = db.transaction(['savedExcels'], 'readonly');
+            const store = transaction.objectStore('savedExcels');
+            const req = store.getAll();
+            req.onsuccess = function() {
+                const files = req.result;
+                const container = document.getElementById('savedFilesContainer');
+                if(files.length === 0) { container.innerHTML = "<i>फोल्डर खाली है।</i>"; return; }
+                let html = "";
+                files.forEach(f => {
+                    let typeBadge = f.type === 1 ? "1st Excel" : "2nd Excel";
+                    html += `
+                    <div class="saved-file-item">
+                        <strong>${f.label}</strong> <span style="color:#718096; font-size:11px;">(${typeBadge} - ${f.date})</span><br>
+                        <button class="load-btn" onclick="useFolderFile(${f.id}, ${f.type})">⬇️ लोड करें</button>
+                        <button class="delete-btn" onclick="deleteFolderFile(${f.id})">❌</button>
+                    </div>`;
+                });
+                container.innerHTML = html;
+            };
+        }
+
+        function useFolderFile(id, typeNum) {
+            const transaction = db.transaction(['savedExcels'], 'readonly');
+            const store = transaction.objectStore('savedExcels');
+            const req = store.get(id);
+            req.onsuccess = function() {
+                const fileRecord = req.result;
+                if(typeNum === 1) {
+                    sheet1Rows = fileRecord.data; document.getElementById('file1Name').innerText = "📂 लोड: " + fileRecord.label;
+                } else {
+                    sheet2Rows = fileRecord.data; document.getElementById('file2Name').innerText = "📂 लोड: " + fileRecord.label;
+                    extractGeoMetaFromData();
+                }
+                checkAndMergeData();
+            };
+        }
+
+        function deleteFolderFile(id) {
+            if(confirm("फाइल हटाना चाहते हैं?")) {
+                const tx = db.transaction(['savedExcels'], 'readwrite');
+                tx.objectStore('savedExcels').delete(id);
+                tx.oncomplete = () => loadFolderFiles();
+            }
+        }
+
+        // --- 2. EXCEL PARSING ---
+        let sheet1Rows = []; let sheet2Rows = []; let mergedDatabase = [];
+        let uniqueFarmersMap = {}; let geoMeta = { village: '-', patwar: '-', tehsil: '-', district: '-' };
+        let finalUniqueVillageAreaTotal = 0;
+
+        document.getElementById('excelFile1').addEventListener('change', function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            document.getElementById('file1Name').innerText = "✅ " + file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                let raw = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                sheet1Rows = raw.map(r => ({
+                    khataNo: String(r['खाता नं॰'] || r['खाता संख्या'] || r['KHATA_NO'] || '').trim(),
+                    name: String(r['खातेदार का नाम'] || r['OWNER_NAME'] || '').trim(),
+                    father: String(r['पिता का नाम'] || r['father_name'] || '').trim(),
+                    husband: String(r['पति का नाम'] || r['husband_name'] || '').trim(),
+                    caste: r['जाति'] || r['caste'] || '-',
+                    resident: r['निवासी'] || r['resident'] || 'सा. देह',
+                    share: r['हिस्सा'] || r['share'] || '1/1'
+                })).filter(r => r.khataNo && r.name);
+                document.getElementById('saveBtn1').style.display = 'inline-block';
+                checkAndMergeData();
+            }; reader.readAsArrayBuffer(file);
+        });
+
+        document.getElementById('excelFile2').addEventListener('change', function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            document.getElementById('file2Name').innerText = "✅ " + file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                let raw = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                sheet2Rows = raw.map(r => {
+                    return {
+                        village: r['VILLAGE_NAME'] || '-', patwar: r['PATWAR_NAME'] || '-',
+                        tehsil: r['TEHSIL_NAME'] || '-', district: r['DISTRICT_NAME'] || '-',
+                        khataNo: String(r['खाता नं॰'] || r['खाता संख्या'] || r['KHATA_NO'] || '').trim(),
+                        khasraNo: String(r['खसरा'] || r['खसरा संख्या'] || r['KHASRA_NO'] || '-').trim(),
+                        area: parseFloat(r['खाता क्षेत्रफल'] || r['AREA'] || r['SOIL_AREA'] || r['KHASRA_AREA'] || 0),
+                        landClass: String(r['भूमि वर्गीकरण'] || r['LAND_CLASS'] || r['SOIL_CLASS'] || '-').trim()
+                    };
+                }).filter(r => r.khataNo);
+                extractGeoMetaFromData(); document.getElementById('saveBtn2').style.display = 'inline-block'; checkAndMergeData();
+            }; reader.readAsArrayBuffer(file);
+        });
+
+        function extractGeoMetaFromData() {
+            if(sheet2Rows.length > 0) {
+                let r = sheet2Rows[0];
+                if(r.village !== '-') geoMeta.village = r.village; if(r.patwar !== '-') geoMeta.patwar = r.patwar;
+                if(r.tehsil !== '-') geoMeta.tehsil = r.tehsil; if(r.district !== '-') geoMeta.district = r.district;
+            }
+        }
+
+        function checkAndMergeData() {
+            if (sheet1Rows.length === 0 || sheet2Rows.length === 0) return;
+            mergedDatabase = [];
+            sheet1Rows.forEach(f => {
+                let matches = sheet2Rows.filter(l => l.khataNo === f.khataNo);
+                if(matches.length > 0) matches.forEach(m => {
+                    mergedDatabase.push({ ...f, khasraNo: m.khasraNo, khasraArea: m.area, landClass: m.landClass });
+                });
+            });
+
+            let uMap = {}; sheet2Rows.forEach(r => uMap[r.khataNo + "_" + r.khasraNo] = r.area);
+            finalUniqueVillageAreaTotal = Object.values(uMap).reduce((a,b) => a + b, 0);
+            document.getElementById('lblVillageTotalArea').innerText = finalUniqueVillageAreaTotal.toFixed(4);
+            document.getElementById('villageSummaryArea').style.display = "block";
+
+            setupDropdowns(); document.getElementById('dashboardArea').style.display = 'block'; switchTab('normalView');
+            renderNormalJamabandi(mergedDatabase);
+        }
+
+        function switchTab(t) {
+            document.querySelectorAll('.tab-content, .tab-btn').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active'); document.getElementById(t).classList.add('active');
+            t === 'normalView' ? filterMergedData() : filterConsolidatedDropdown();
+        }
+
+        function parseShare(s) {
+            if (!s || String(s).toLowerCase() === 'nan') return 1.0;
+            s = String(s).trim();
+            if (s.includes('/')) { let p = s.split('/'); let n = parseFloat(p[0]), d = parseFloat(p[1]); if (d !== 0) return n / d; }
+            let v = parseFloat(s); return isNaN(v) ? 1.0 : v;
+        }
+
+        // --- 3. SEARCH & DROPDOWN ---
+        function setupDropdowns() {
+            const ks = document.getElementById('searchKhata'); ks.innerHTML = '<option value="">-- सभी खाते --</option>';
+            [...new Set(mergedDatabase.map(r => r.khataNo))].sort((a,b)=>parseFloat(a)-parseFloat(b)).forEach(k => {
+                let opt = document.createElement('option'); opt.value = k; opt.innerText = "खाता संख्या " + k; ks.appendChild(opt);
+            });
+
+            uniqueFarmersMap = {};
+            mergedDatabase.forEach(r => {
+                let pStr = r.father ? "पुत्र " + r.father : (r.husband ? "पत्नी " + r.husband : "");
+                let k = r.name + "|||" + pStr;
+                if(!uniqueFarmersMap[k]) uniqueFarmersMap[k] = [];
+                if(!uniqueFarmersMap[k].some(x => x.khataNo === r.khataNo && x.khasraNo === r.khasraNo)) uniqueFarmersMap[k].push(r);
+            });
+            filterConsolidatedDropdown();
+        }
+
+        function filterConsolidatedDropdown() {
+            const txt = document.getElementById('manualConsolidatedSearch').value.toLowerCase().trim();
+            const cs = document.getElementById('consolidatedSelect'); cs.innerHTML = '<option value="">-- नाम सेलेक्ट करें --</option>';
+            Object.keys(uniqueFarmersMap).sort().forEach(k => {
+                let p = k.split("|||"); let d = p[0] + " (" + p[1] + ") - " + uniqueFarmersMap[k].length + " जगह भूमि";
+                if(txt === '' || d.toLowerCase().includes(txt)) { let opt = document.createElement('option'); opt.value = k; opt.innerText = d; cs.appendChild(opt); }
+            });
+            if(txt !== '' && cs.options.length === 2) { cs.selectedIndex = 1; renderConsolidatedReport(); }
+        }
+
+        function filterMergedData() {
+            const khata = document.getElementById('searchKhata').value, name = document.getElementById('searchName').value.trim().toLowerCase();
+            const khasra = document.getElementById('searchKhasra').value.trim(), lc = document.getElementById('searchLandClass').value.trim().toLowerCase();
+            let f = mergedDatabase;
+            if(khata) f = f.filter(r => r.khataNo === khata); if(name) f = f.filter(r => r.name.toLowerCase().includes(name));
+            if(khasra) f = f.filter(r => r.khasraNo.includes(khasra)); if(lc) f = f.filter(r => r.landClass.toLowerCase().includes(lc));
+            renderNormalJamabandi(f);
+        }
+
+        function resetNormalFilters() { document.querySelectorAll('.search-box input, .search-box select').forEach(i => i.value = ""); renderNormalJamabandi(mergedDatabase); }
+
+        // --- 4. GOVERNMENT PDF RENDER LOGIC ---
+        function getGovtFooterHTML() {
+            return `
+                <div class="print-footer">
+                    <div class="print-footer-legal">
+                        यह प्रपत्र केवल प्रार्थी की जानकारी के लिए है।<br>
+                        इसका उपयोग किसी भी न्यायालय मे साक्षी के रूप मे नहीं किया जा सकता है।
+                    </div>
+                    <div class="print-footer-flex">
+                        <div class="creator">Sunil Mahala Mobile No. 8955561557</div>
+                        <div style="text-align: center;">
+                            दिनांक: ${new Date().toLocaleDateString('en-GB')}<br><br><br>
+                            सक्षम अधिकारी के हस्ताक्षर
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderNormalJamabandi(rows) {
+            const printArea = document.getElementById('printArea');
+            if(!rows || rows.length === 0) { printArea.innerHTML = "<p style='text-align:center; color:red; font-weight:bold;'>कोई मिलान रिकॉर्ड नहीं मिला!</p>"; return; }
+
+            const groups = {}; rows.forEach(r => { if(!groups[r.khataNo]) groups[r.khataNo] = []; groups[r.khataNo].push(r); });
+            let html = "";
+
+            for (const khata_no in groups) {
+                const list = groups[khata_no];
+                let khasraMap = {}; let profiles = {}; let landClassSum = {};
+
+                list.forEach(r => {
+                    khasraMap[r.khasraNo] = { area: r.khasraArea, lc: r.landClass };
+                    let relation = r.father ? "पुत्र " + r.father : (r.husband ? "पत्नी " + r.husband : "");
+                    profiles[r.name + "|||" + relation + "|||" + r.caste + "|||" + r.resident + "|||" + r.share] = r;
+                });
+
+                let totalArea = 0; 
+                for (let kh in khasraMap) {
+                    let a = khasraMap[kh].area; let l = khasraMap[kh].lc; totalArea += a;
+                    if(!landClassSum[l]) landClassSum[l] = { area: 0, khasras: [] };
+                    landClassSum[l].area += a; landClassSum[l].khasras.push(kh);
+                }
+
+                // Header & Meta Data Structure
+                let secHtml = `
+                <div class="khata-section" data-khata="${khata_no}">
+                    <div class="pdf-header">
+                        <h2>जमाबन्दी (प्रतिलिपि)</h2>
+                        <div class="pdf-p-form">प्रपत्र पी-26 (सी)<br>(देखिये नियम 153 ए)</div>
+                    </div>
+                    <table class="pdf-meta-table">
+                        <tr>
+                            <td>ग्राम का नाम :- ${geoMeta.village}</td>
+                            <td>अंतिम चौसला आधार संवत :- --</td>
+                        </tr>
+                        <tr>
+                            <td>पटवार हल्का :- ${geoMeta.patwar}<br>भू.अभि.नि. :- --</td>
+                            <td>भूमि धारक का नाम :- राज. सरकार<br>क्षेत्रफल की ईकाई :- हैक्टेयर</td>
+                        </tr>
+                        <tr>
+                            <td>तहसील :- ${geoMeta.tehsil}</td>
+                            <td>खाता संख्या नया :- <strong>${khata_no}</strong></td>
+                        </tr>
+                        <tr>
+                            <td>जिला :- ${geoMeta.district}</td>
+                            <td>खाता संख्या पुराना :- --</td>
+                        </tr>
+                    </table>
+                `;
+
+                // Land Class Dropdown Box
+                secHtml += `<details class="lc-details" open><summary>📂 <strong>भूमि वर्गीकरण अनुसार कुल खसरे एवं रकबा (क्लिक करें)</strong></summary><ul>`;
+                for(let lc in landClassSum) {
+                    secHtml += `<li><strong>${lc}</strong> - कुल खसरे: [${landClassSum[lc].khasras.join(", ")}], कुल क्षेत्रफल: <strong>${landClassSum[lc].area.toFixed(4)} हे.</strong></li>`;
+                }
+                secHtml += `</ul></details>`;
+
+                // Khatedar List Section
+                secHtml += `<div class="pdf-khatedar-list"><strong>काश्तकार का नाम:-</strong><br>`;
+                let fIdx = 1;
+                for (let pKey in profiles) {
+                    const parts = pKey.split("|||");
+                    let personalLand = parseShare(parts[4]) * totalArea;
+                    secHtml += `${fIdx}. ${parts[0]} ${parts[1]} हिस्सा- ${parts[4]} <span class="share-area">(रकबा: ${personalLand.toFixed(4)} हे.)</span> जाति- ${parts[2]} सा. ${parts[3]} खातेदार<br>`;
+                    fIdx++;
+                }
+                secHtml += `</div>`;
+
+                // Khasra Details Table
+                secHtml += `
+                    <table class="pdf-khasra-table">
+                        <tr>
+                            <th style="width:15%;">खसरा संख्या</th>
+                            <th style="width:25%;">क्षेत्रफल भूमि वर्गीकरण</th>
+                            <th style="width:15%;">कृषक द्वारा संदत्त लगान</th>
+                            <th style="width:15%;">सिंचाई के साधन</th>
+                            <th style="width:30%;">अन्तरण के क्रम में प्रमाणित नामान्तरकरण संख्या व दिनांक टिप्पणी</th>
+                        </tr>`;
+                
+                for(let kh in khasraMap) {
+                    secHtml += `<tr>
+                        <td>${kh}</td>
+                        <td>${khasraMap[kh].area.toFixed(4)} <br> ${khasraMap[kh].lc}</td>
+                        <td></td><td></td><td></td>
+                    </tr>`;
+                }
+                
+                secHtml += `
+                        <tr style="background:#f0f0f0; font-weight:bold;">
+                            <td>कुल खसरे - ${Object.keys(khasraMap).length}</td>
+                            <td>${totalArea.toFixed(4)}</td>
+                            <td></td><td></td><td></td>
+                        </tr>
+                    </table>
+                `;
+
+                secHtml += getGovtFooterHTML() + `</div>`;
+                html += secHtml;
+            }
+
+            printArea.innerHTML = html; document.getElementById('status').innerText = "🎉 रिकॉर्ड्स अपडेट हो गए हैं!";
+        }
+
+        function renderConsolidatedReport() {
+            const printArea = document.getElementById('printArea');
+            const sel = document.getElementById('consolidatedSelect').value;
+            if(!sel) { printArea.innerHTML = "<p style='text-align:center;'>कृपया नाम चुनें...</p>"; return; }
+
+            const rows = uniqueFarmersMap[sel]; const p = sel.split("|||");
+            let html = `
+                <div class="khata-section">
+                    <div class="pdf-header"><h2>समेकित रिकॉर्ड (प्रतिलिपि)</h2></div>
+                    <div class="pdf-khatedar-list">
+                        <strong>खातेदार का नाम:</strong> ${p[0]} ${p[1]}<br>
+                        <strong>संबद्ध खातों की संख्या:</strong> ${[...new Set(rows.map(r=>r.khataNo))].length}
+                    </div>
+                    <table class="pdf-khasra-table">
+                        <tr><th>क्र.सं.</th><th>खाता संख्या</th><th>खसरा संख्या</th><th>भूमि वर्गीकरण</th><th>हिस्सा</th><th>खातेदार का रकबा (हे.)</th></tr>
+            `;
+
+            let gTotal = 0;
+            rows.forEach((r, i) => {
+                let land = parseShare(r.share) * r.khasraArea; gTotal += land;
+                html += `<tr><td>${i+1}</td><td>${r.khataNo}</td><td>${r.khasraNo}</td><td>${r.landClass}</td><td>${r.share}</td><td><strong>${land.toFixed(4)}</strong></td></tr>`;
+            });
+
+            html += `<tr style="background:#f0f0f0; font-weight:bold;"><td colspan="5" style="text-align:right;">कुल आवंटित रकबा:</td><td>${gTotal.toFixed(4)} हे.</td></tr></table>`;
+            html += getGovtFooterHTML() + `</div>`;
+            printArea.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
